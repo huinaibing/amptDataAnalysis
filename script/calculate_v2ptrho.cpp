@@ -225,7 +225,7 @@ void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
           {
             ++nChargedForCentrality;
           }
-          if (!acceptsFlowTrack(track, config))
+          if (!acceptsV2PtRhoChargedTrack(track, config))
           {
             continue;
           }
@@ -276,7 +276,7 @@ void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
             chargedFlow, centrality, chargedGap, chargedFullTwo, chargedFullFour,
             calculateCorrelation(gfw, manager, CorrType::RefHalfGap22),
             chargedMoments, fullMoments, samples.chargedRhoCounts, randomValue,
-            config.v2PtRhoUseXinliEventSelection);
+            config.v2PtRhoUseChargedMultiplicitySelection);
 
         fillChargedRhoUnitEvent(
             chargedUnitEventFlow, centrality, chargedGap, chargedFullTwo,
@@ -371,6 +371,16 @@ void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
     TNamed centralityCalibration("nchCentralityCalibration", metadata.dump().c_str());
     writeObject(*taskDirectory, centralityCalibration);
   }
+  const nlohmann::json shortLivedMetadata = {
+      {"enabled", config.v2PtRhoExcludeShortLived},
+      {"max_ctau_cm", config.v2PtRhoShortLivedCtauMaxCm},
+      {"ctau_source", "ROOT TDatabasePDG lifetime or width"},
+      {"missing_lifetime_and_width", "retained"},
+      {"applies_to", "v2_pt_rho charged flow, mean-pT and pT-variance samples"},
+      {"electron_behavior", "retained"}};
+  TNamed shortLivedSelection("shortLivedChargedSelection",
+                             shortLivedMetadata.dump().c_str());
+  writeObject(*taskDirectory, shortLivedSelection);
   writeObject(*taskDirectory, hPt);
   writeObject(*taskDirectory, hPhi);
   writeObject(*taskDirectory, hEta);

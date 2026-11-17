@@ -38,7 +38,7 @@ void test_v2ptrho_event_selection(
   require(!config.v2PtRhoNchCentrality.enabled &&
               config.v2PtRhoUseImpactParameterCentrality,
           "Default config must select legacy impact-parameter centrality");
-  require(config.v2PtRhoUseXinliEventSelection,
+  require(config.v2PtRhoUseChargedMultiplicitySelection,
           "Default config must enable the comparison event gate");
 
   // A, negative B, eta=0 B, positive B, C. Include valid global gates with

@@ -131,7 +131,7 @@ inline void fillChargedRhoWeightedPtMoments(
                               random);
 }
 
-// The nine combination-weighted rho inputs share Xinli's event gate.
+// The nine combination-weighted rho inputs share charged multiplicity cuts.
 // Other charged profiles, the unit-event container and PID retain their
 // existing samples and shared CorrelationResult::isPhysical() checks.
 inline void fillChargedRhoWeightedInputs(
@@ -139,9 +139,9 @@ inline void fillChargedRhoWeightedInputs(
     const CorrelationResult &fullTwo, const CorrelationResult &fullFour,
     const CorrelationResult &halfGap, const Event::PtMoments &centralMoments,
     const Event::PtMoments &fullMoments, const ChargedRhoCounts &counts,
-    double random, bool useXinliEventSelection = true) {
+    double random, bool useChargedMultiplicitySelection = true) {
   if (centralMoments.count == 0 ||
-      (useXinliEventSelection && !counts.accepts(centralMoments.count))) {
+      (useChargedMultiplicitySelection && !counts.accepts(centralMoments.count))) {
     return;
   }
   const auto fillCorrelation = [&](const char *name,
@@ -165,12 +165,12 @@ inline void fillChargedRhoWeightedInputs(
   fillChargedRhoWeightedValue(output, "hMeanPt", centrality, meanPt, count,
                               random);
   fillChargedRhoWeightedPtMoments(output, centrality, fullMoments, random);
-  if (!useXinliEventSelection ||
+  if (!useChargedMultiplicitySelection ||
       (counts.negativeHalf > 0 && counts.positiveHalf > 0)) {
     fillCorrelation("c22Full", fullTwo);
     fillCorrelation("c22Gap0", halfGap);
   }
-  if (!useXinliEventSelection ||
+  if (!useChargedMultiplicitySelection ||
       (counts.negativeHalf > 1 && counts.positiveHalf > 1)) {
     fillCorrelation("c24", fullFour);
   }

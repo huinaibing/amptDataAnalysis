@@ -138,12 +138,53 @@ inline bool isChargedPdg(int pdgPid) {
   return isCharged;
 }
 
+// Use the proper lifetime (seconds), falling back to the width (GeV).
+// ROOT's Stable() flag is not a lifetime cut: it also marks weakly decaying
+// particles stable. Missing/zero lifetime and width do not establish c*tau,
+// so retain those entries rather than imposing a species-based veto.
+inline bool isShortLivedPdg(int pdgPid, double maxCtauCm) {
+  if (!(maxCtauCm > 0.) || !std::isfinite(maxCtauCm) ||
+      pdgPid == 11 || pdgPid == -11) {
+    return false;
+  }
+  static std::unordered_map<int, double> ctauCache;
+  const auto cached = ctauCache.find(pdgPid);
+  if (cached != ctauCache.end()) {
+    return cached->second > 0. && cached->second < maxCtauCm;
+  }
+  const TParticlePDG *particle =
+      TDatabasePDG::Instance()->GetParticle(pdgPid);
+  constexpr double kSpeedOfLightCmPerSecond = 2.99792458e10;
+  constexpr double kHbarCGeVcm = 1.973269804e-14;
+  double ctauCm = 0.;
+  if (particle) {
+    ctauCm = particle->Lifetime() * kSpeedOfLightCmPerSecond;
+    if ((!std::isfinite(ctauCm) || !(ctauCm > 0.)) &&
+        std::isfinite(particle->Width()) && particle->Width() > 0.) {
+      ctauCm = kHbarCGeVcm / particle->Width();
+    }
+  }
+  if (!std::isfinite(ctauCm)) {
+    ctauCm = 0.;
+  }
+  ctauCache.emplace(pdgPid, ctauCm);
+  return ctauCm > 0. && ctauCm < maxCtauCm;
+}
+
 inline bool acceptsFlowTrack(const Track &track, const AnalysisConfig &config) {
   const bool withinEta = config.strictEtaBounds
                              ? std::abs(track.GetEta()) < config.flowEtaMax
                              : std::abs(track.GetEta()) <= config.flowEtaMax;
   return isChargedPdg(track.pdgPid) && withinEta &&
          config.chargedPt.contains(track.GetPt(), config.strictPtBounds);
+}
+
+inline bool acceptsV2PtRhoChargedTrack(const Track &track,
+                                      const AnalysisConfig &config) {
+  return acceptsFlowTrack(track, config) &&
+         (!config.v2PtRhoExcludeShortLived ||
+          !isShortLivedPdg(track.pdgPid,
+                          config.v2PtRhoShortLivedCtauMaxCm));
 }
 
 inline bool acceptsMeanPtTrack(const Track &track, int absPdg,
@@ -172,6 +213,9 @@ inline Event::PtMoments getChargedPtVarianceMoments(
     const Event &event, const AnalysisConfig &config) {
   return event.GetPtMoments([&](const Track &track) {
     return isChargedPdg(track.pdgPid) &&
+           (!config.v2PtRhoExcludeShortLived ||
+            !isShortLivedPdg(track.pdgPid,
+                            config.v2PtRhoShortLivedCtauMaxCm)) &&
            std::abs(track.GetEta()) < config.v2PtRhoPtVarianceEtaMax &&
            config.chargedPt.contains(track.GetPt(), config.strictPtBounds);
   });
@@ -185,7 +229,11 @@ inline EventSamples fillGfwAndCollectSamples(GFW &gfw, const Event &event,
                                              const AnalysisConfig &config) {
   EventSamples samples;
   for (const auto &track : event.particles) {
-    const bool isCharged = isChargedPdg(track.pdgPid);
+    const bool isCharged =
+        isChargedPdg(track.pdgPid) &&
+        (!config.v2PtRhoExcludeShortLived ||
+         !isShortLivedPdg(track.pdgPid,
+                         config.v2PtRhoShortLivedCtauMaxCm));
     const double pt = track.GetPt();
     const double eta = track.GetEta();
     const int absPdg = std::abs(track.pdgPid);

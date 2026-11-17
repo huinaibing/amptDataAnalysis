@@ -301,10 +301,33 @@ so finite values equal to +/-1 are retained. Eta boundaries, bootstrap grouping
 and profile weights are unchanged. The unit-event container, other charged profiles, PID,
 QA and `meanptCentNbs` keep their existing filling rules.
 These comparison gates are enabled by
-`v2_pt_rho_output.selection.xinli_event_selection=true` in the supplied JSON
+`v2_pt_rho_output.selection.charged_rho_multiplicity_selection=true` in the supplied JSON
 (also the default if omitted). Setting it to false restores the previous
 comparison-input event conditions; the comparison validity rule above remains
 in effect. Shared `CorrelationResult::isPhysical()` is unchanged.
+
+The independent truth-particle selection in
+`v2_pt_rho_output.selection` defaults to:
+
+```json
+"exclude_short_lived": true,
+"short_lived_ctau_max_cm": 1.0
+```
+
+When enabled, particles with a known proper decay length strictly below the
+threshold are removed from the charged GFW references, central mean-pT,
+full-eta pT moments, multiplicity cuts and track QA in `calculate_v2ptrho`.
+Electrons and positrons are retained subject to the usual kinematic cuts.
+The lifetime comes from ROOT `TDatabasePDG`, with width used when needed;
+the ROOT `Stable()` flag is not used. Entries without either a positive,
+finite lifetime or width are retained; unknown PDG codes still fail the
+existing charged-particle definition. In particular, this is a lifetime
+selection, not a heavy-flavor veto or a decay simulation.
+The `shortLivedChargedSelection` metadata records this policy. No existing
+profiles are removed or duplicated. The impact-parameter and independent
+Nch centrality calibration definitions are unchanged. Other task configs
+omit the switch and keep the existing particle selection; omitting it in an
+older v2-pT-rho config also disables the lifetime cut.
 
 ## PID–charged SC inputs
 

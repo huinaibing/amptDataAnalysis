@@ -81,7 +81,9 @@
         "strict_eta_bounds": false,
         "selection": {
             "pt_variance_abs_eta_max": 0.8,
-            "xinli_event_selection": true
+            "charged_rho_multiplicity_selection": true,
+            "exclude_short_lived": true,
+            "short_lived_ctau_max_cm": 1.0
         },
         "axes": {
             "centrality": {

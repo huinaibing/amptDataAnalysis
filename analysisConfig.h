@@ -166,7 +166,12 @@ struct AnalysisConfig {
   // Additional charged pT variances (unit-event and combination-weighted)
   // use this interval. Covariance keeps the central mean-pT sample.
   double v2PtRhoPtVarianceEtaMax = 0.8;
-  bool v2PtRhoUseXinliEventSelection = true;
+  bool v2PtRhoUseChargedMultiplicitySelection = true;
+  // Optional truth-level removal of charged particles with a short proper
+  // decay length.  This is specific to v2-pT-rho; other workflows retain
+  // their existing charged-particle definition.
+  bool v2PtRhoExcludeShortLived = false;
+  double v2PtRhoShortLivedCtauMaxCm = 1.0;
   AxisConfig v2PtRhoNChargedAxis;
   AxisConfig v2PtRhoQaNChargedAxis;
   V2PtRhoQaConfig v2PtRhoQa{
@@ -628,14 +633,29 @@ inline AnalysisConfig loadAnalysisConfig(
             ? v2PtRhoOutput.at("selection").value(
                   "pt_variance_abs_eta_max", config.flowEtaMax)
             : config.flowEtaMax;
-    config.v2PtRhoUseXinliEventSelection =
+    config.v2PtRhoUseChargedMultiplicitySelection =
         v2PtRhoOutput.contains("selection")
-            ? v2PtRhoOutput.at("selection").value("xinli_event_selection", true)
+            ? v2PtRhoOutput.at("selection").value(
+                  "charged_rho_multiplicity_selection", true)
             : true;
+    config.v2PtRhoExcludeShortLived =
+        v2PtRhoOutput.contains("selection")
+            ? v2PtRhoOutput.at("selection").value("exclude_short_lived", false)
+            : false;
+    config.v2PtRhoShortLivedCtauMaxCm =
+        v2PtRhoOutput.contains("selection")
+            ? v2PtRhoOutput.at("selection").value(
+                  "short_lived_ctau_max_cm", 1.0)
+            : 1.0;
     if (!std::isfinite(config.v2PtRhoPtVarianceEtaMax) ||
         config.v2PtRhoPtVarianceEtaMax <= 0.) {
       throw std::runtime_error(
           "v2_pt_rho_output.selection.pt_variance_abs_eta_max must be positive and finite");
+    }
+    if (!std::isfinite(config.v2PtRhoShortLivedCtauMaxCm) ||
+        config.v2PtRhoShortLivedCtauMaxCm < 0.) {
+      throw std::runtime_error(
+          "v2_pt_rho_output.selection.short_lived_ctau_max_cm must be finite and nonnegative");
     }
     config.v2PtRhoNChargedAxis = readAxisConfig(
         v2PtRhoOutput.at("axes").at("n_charged"),
