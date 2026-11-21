@@ -35,6 +35,8 @@
         "use_impact_parameter_centrality": false,
         "nch_centrality": {
             "enabled": true,
+            "use_threshold_classes": true,
+            "thresholds": [2321, 1884, 1250, 800, 482, 268, 134, 59, 23, 8],
             "pt_range": {"min": 0.2, "max": 3.0},
             "abs_eta_max": 0.8,
             "curve": {
@@ -86,6 +88,10 @@
             "short_lived_ctau_max_cm": 1.0
         },
         "axes": {
+            "nch_threshold_centrality": {
+                "binning": "variable",
+                "edges": [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+            },
             "centrality": {
                 "binning": "uniform",
                 "bins": 90,
@@ -162,6 +168,10 @@
             }
         },
         "qa_axes": {
+            "nch_threshold_centrality": {
+                "binning": "variable",
+                "edges": [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+            },
             "centrality": {
                 "binning": "uniform",
                 "bins": 90,

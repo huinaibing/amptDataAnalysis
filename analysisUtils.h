@@ -107,6 +107,18 @@ inline bool acceptsNchCentralityTrack(const Track &track,
 
 inline double centralityFromNch(int nCharged,
                                 const NchCentralityConfig &config) {
+  if (config.useThresholdClasses) {
+    if (nCharged < 0 || config.thresholds.empty() ||
+        config.classMidpoints.size() != config.thresholds.size() + 1) {
+      throw std::invalid_argument("Nch threshold centrality requires nonnegative Nch and matching classes");
+    }
+    std::size_t cls = 0;
+    // A threshold equality belongs to the more central class (Xinli CentClass).
+    while (cls < config.thresholds.size() && nCharged < config.thresholds[cls]) {
+      ++cls;
+    }
+    return config.classMidpoints[cls];
+  }
   if (nCharged < 0 || config.coefficients.size() != 4) {
     throw std::invalid_argument("Nch centrality requires nonnegative Nch and four fit coefficients");
   }

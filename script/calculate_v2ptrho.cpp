@@ -143,25 +143,30 @@ void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
   const auto bootstrapEdges =
       makeAxisEdges(config.v2PtRhoOutput.bootstrapAxis);
   const bool useNchCentrality = config.v2PtRhoNchCentrality.enabled;
+  const bool useNchThresholdClasses =
+      useNchCentrality && config.v2PtRhoNchCentrality.useThresholdClasses;
   const bool usePercentileCentrality =
       useNchCentrality || config.v2PtRhoUseImpactParameterCentrality;
   const auto centralityEdges = makeAxisEdges(
-      usePercentileCentrality ? config.v2PtRhoOutput.centralityAxis
-                              : config.v2PtRhoNChargedAxis);
+      useNchThresholdClasses ? config.v2PtRhoNchCentrality.thresholdAxis
+          : (usePercentileCentrality ? config.v2PtRhoOutput.centralityAxis
+                                     : config.v2PtRhoNChargedAxis));
   const int nBootstrap = axisBinCount(config.v2PtRhoOutput.bootstrapAxis);
   const o2::framework::AxisSpec centralityAxis{centralityEdges,
       usePercentileCentrality ? "Centrality (%)" : "N_{charged}"};
   const auto qaCentralityEdges = makeAxisEdges(
-      usePercentileCentrality ? config.v2PtRhoQa.centralityAxis
-                              : config.v2PtRhoQaNChargedAxis);
+      useNchThresholdClasses ? config.v2PtRhoQaNchThresholdAxis
+          : (usePercentileCentrality ? config.v2PtRhoQa.centralityAxis
+                                     : config.v2PtRhoQaNChargedAxis));
   const auto qaPtEdges = makeAxisEdges(config.v2PtRhoQa.ptAxis);
   const auto qaPhiEdges = makeAxisEdges(config.v2PtRhoQa.phiAxis);
   const auto qaEtaEdges = makeAxisEdges(config.v2PtRhoQa.etaAxis);
 
   TH1D hCent("hCent",
              useNchCentrality
-                 ? "Event centrality distribution (Nch fitted curve);"
-                   "Centrality (%);Events"
+                 ? (useNchThresholdClasses
+                        ? "Event centrality distribution (Nch threshold classes);Centrality (%);Events"
+                        : "Event centrality distribution (Nch fitted curve);Centrality (%);Events")
                  : (config.v2PtRhoUseImpactParameterCentrality
                         ? "Event centrality distribution (AMPT impact parameter);"
                           "Centrality (%);Events"
@@ -362,12 +367,27 @@ void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
   if (useNchCentrality)
   {
     const auto &calibration = config.v2PtRhoNchCentrality;
-    const nlohmann::json metadata = {
-        {"model", "log1p_cubic"}, {"coefficients", calibration.coefficients},
-        {"fit_nch_range", calibration.fitNchRange},
+    nlohmann::json metadata = {
         {"pt_range", {calibration.ptRange.min, calibration.ptRange.max}},
-        {"abs_eta_max", calibration.absEtaMax},
-        {"tails", "extrapolate polynomial, then clip to [0,100]"}};
+        {"abs_eta_max", calibration.absEtaMax}};
+    if (useNchThresholdClasses)
+    {
+      metadata["model"] = "threshold_midpoint";
+      metadata["thresholds"] = calibration.thresholds;
+      metadata["centrality_edges"] = centralityEdges;
+      metadata["qa_centrality_edges"] = qaCentralityEdges;
+      metadata["class_midpoints"] = calibration.classMidpoints;
+      metadata["threshold_equality"] = "more central class";
+      metadata["tails"] = "first or last class midpoint";
+      metadata["covariance_assembly"] = "Accumulate a,b,c in each native class with their own profile weights; downstream calculates a-b*c";
+    }
+    else
+    {
+      metadata["model"] = "log1p_cubic";
+      metadata["coefficients"] = calibration.coefficients;
+      metadata["fit_nch_range"] = calibration.fitNchRange;
+      metadata["tails"] = "extrapolate polynomial, then clip to [0,100]";
+    }
     TNamed centralityCalibration("nchCentralityCalibration", metadata.dump().c_str());
     writeObject(*taskDirectory, centralityCalibration);
   }

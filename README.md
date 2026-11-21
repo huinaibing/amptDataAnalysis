@@ -211,23 +211,38 @@ For postprocessing with plain ROOT, load
 objects. The persisted class names, versions, and output paths match O2.
 See `external/o2physics/README.md` for upstream revisions and local changes.
 
-## Nch curve centrality for v2-pT-rho
+## Nch centrality and covariance binning for v2-pT-rho
 
-`v2_pt_rho_output.nch_centrality.enabled` selects a continuous fitted
-Nch-to-centrality curve (disabled in the supplied task JSON). It takes priority
-over `use_impact_parameter_centrality`. Switch it off to restore the original
-impact-parameter / raw-Nch behavior; older JSON files without this block also
-keep that behavior.
-The supplied JSON currently uses `use_impact_parameter_centrality=true` and
-`nch_centrality.enabled=false`, selecting the original impact-parameter mapping.
+`config/calculate_v2ptrho.json` supports fitted and discrete-threshold Nch
+centrality. `v2_pt_rho_output.nch_centrality.enabled=true` selects Nch instead
+of impact parameter. Within that block, **`use_threshold_classes` is the switch
+between the two Nch methods**:
+
+| Settings | Centrality assignment | Analysis bins | QA centrality bins |
+| --- | --- | --- | --- |
+| `enabled=true`, `use_threshold_classes=true` (supplied default) | Descending Nch thresholds, class midpoint | `axes.nch_threshold_centrality` | `qa_axes.nch_threshold_centrality` |
+| `enabled=true`, `use_threshold_classes=false` | Continuous fitted `Cent(Nch)` | `axes.centrality` | `qa_axes.centrality` |
+| `enabled=false`, `use_threshold_classes=false`, `use_impact_parameter_centrality=true` | Original impact-parameter formula | `axes.centrality` | `qa_axes.centrality` |
+| All three switches false | Raw selected charged multiplicity | `axes.n_charged` | `qa_axes.n_charged` |
+
+The supplied JSON enables the threshold method and sets
+`use_impact_parameter_centrality=false`. To return to the fitted method, change
+only `nch_centrality.use_threshold_classes` to `false`; the coefficients and
+original 1% axes remain in the file. Older configurations without the new
+switch retain their previous behavior. The threshold switch requires Nch mode
+to be enabled.
 
 The estimator keeps Xinli's charge table and strict
 `pt_range.min < pT < pt_range.max`, `|eta| < abs_eta_max` cuts
 (defaults: 0.2--3.0 GeV/c and 0.8), independently of the flow/QA selection.
-The `curve` block stores the `log1p_cubic` model, four coefficients in ascending
+No lifetime veto is applied to the centrality estimator. The physical flow,
+mean-pT and pT-variance samples retain their separately configured particle
+selections, including the optional lifetime veto.
+
+In fitted mode, the `curve` block stores the `log1p_cubic` model, four coefficients in ascending
 power order and the fitted Nch range. The polynomial in `u = log1p(Nch)` is
 evaluated continuously and clipped to [0,100]. Outside `fit_nch_range`, the
-same polynomial is extrapolated. No class midpoint or threshold lookup is used.
+same polynomial is extrapolated. Threshold classes are not used in this mode.
 
 The coefficients come from `footbook/fit_cent_nch.cpp` in the ROOT workdir
 repository. That interpreted ROOT macro writes a curve JSON, a ROOT fit result,
@@ -238,12 +253,121 @@ Xinli's ten fallback percentile boundary anchors (5--90%); it is a smooth
 approximation, not a new calibration of the hydro sample. Its maximum anchor
 residual is about 0.283 percentage points, and the tails are extrapolations.
 
-Both impact-parameter and curve modes use `axes.centrality` for all analysis
-profiles and the independent `qa_axes.centrality` for `hCent` (default: 1% bins,
-0--90%). Values outside the configured axes go to under/overflow, as before;
-100% is an upper-edge overflow. No event cut is added. The curve definition is
-stored as `pid-flow-pt-corr/nchCentralityCalibration` metadata. All existing
-physics objects, particle selections and filling weights are retained.
+In threshold mode, the configured defaults reproduce `CentClass` in
+`2PCC_xinli.cxx`:
+
+```json
+"nch_centrality": {
+    "enabled": true,
+    "use_threshold_classes": true,
+    "thresholds": [2321, 1884, 1250, 800, 482, 268, 134, 59, 23, 8]
+}
+```
+
+This fragment illustrates the switches; retain the existing `pt_range`,
+`abs_eta_max` and `curve` fields. `axes.nch_threshold_centrality` uses the
+standard AxisConfig format:
+
+```json
+{"binning": "variable", "edges": [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]}
+```
+
+The axis must have one more bin than the number of thresholds and cover
+0--100%. Each event selects the first threshold satisfying `Nch >= threshold`
+and receives that class's midpoint. Equality goes to the more central class:
+`2321 -> 2.5%`, `2320 -> 7.5%`, `8 -> 85%`, `0..7 -> 95%`. Thresholds must
+be finite, nonnegative and strictly decreasing. These are Xinli's supplied
+fallback thresholds; their original calibration sample has not been supplied.
+They are not recalibrated from the input events at runtime.
+
+The default class edges give 11 bins: 0--5, 5--10, 10--20, ..., 90--100%.
+All existing charged/PID FlowContainers, their subsamples, and the centrality
+axis of `meanptCentNbs` use these bins. `hCent` uses the separately configured
+`qa_axes.nch_threshold_centrality` (the same 11 bins by default). Changing a QA
+axis does not change analysis bins or event classification. The original fine
+axes remain intact for fitted/impact-parameter modes. Classification precedes
+the existing multiplicity gates; no additional event cut is introduced.
+
+### Accumulate moments before covariance subtraction
+
+For the combination-weighted charged comparison, the upstream profiles store
+`a = covV2Pt`, `b = hMeanPt`, and `c = c22TrackWeight` in each native bin.
+Their weights remain `N_A*N_B*N_C`, `N_B`, and `N_A*N_B*N_C`, respectively.
+With threshold mode enabled, these means are accumulated directly in the broad
+class. The downstream calculation then forms `cov = a - b*c`, assembles the
+full-eta pT and flow variances, and calculates rho in that same class. It does
+not average covariances or rho values previously evaluated in 1% bins.
+The upstream continues to write raw components; it does not add duplicate
+histograms or a preassembled covariance/rho histogram.
+
+The choice of binning changes the estimator because the subtraction and rho
+normalization are nonlinear. Even with one common set of normalized bin
+weights, the broad-bin covariance differs from the averaged fine-bin result:
+
+$$
+C_{\mathrm{broad}}-\sum_i w_i C_i
+=\sum_i w_i b_i c_i-
+ \left(\sum_i w_i b_i\right)\left(\sum_i w_i c_i\right).
+$$
+
+Here the weights sum to one. In this workflow a, b and c actually have their
+own profile weights, so they must each be accumulated with their own entries.
+The equation illustrates the noncommuting operations; it does not replace
+those component-specific weights.
+
+This mode is retained for comparison because the earlier broad-bin results
+were closer to Run 2. Such agreement alone does not establish a correction:
+broad-bin mixing can add a centrality-dependent contribution, which can have
+either sign. A validated correction would require independent closure or
+calibration evidence. Keep the fitted/fine-bin result as a separate comparison,
+and do not tune thresholds against the measured Run 2 rho.
+
+The active mapping is saved in
+`pid-flow-pt-corr/nchCentralityCalibration`: `model=threshold_midpoint` includes
+thresholds, actual analysis/QA edges, midpoints and covariance assembly order;
+`model=log1p_cubic` includes coefficients and fit range. Particle selections,
+fill weights, object names and bootstrap assignment are unchanged. Different
+modes or centrality axes must be run and stored separately, not merged together.
+
+### Running and downstream compatibility
+
+From `script/`, with ROOT loaded:
+
+```bash
+./run_parallel.sh calculate_v2ptrho 20 ../config/cent_cfg_ampt.json myAnalysisResultV2PtRho_nch_threshold_classes.root 1000 -1 ../config/calculate_v2ptrho.json
+```
+
+This processes up to 1000 files **per input JSON entry**, using all entries;
+it does not mean 1000 files in total. Changing the switch requires rerunning
+the upstream task; it cannot change the centrality of an existing ROOT file.
+
+The old `bootstrap_v2ptcorr/draw_v2pt_correlation_unit_event.cpp` requires every
+5% boundary and cannot handle 10--20% and wider native bins. Use
+`draw_v2pt_correlation_broad_cent.cpp` beside it in the ROOT workdir repository
+for threshold-mode output. Run it interpreted in that repository's documented
+ROOT environment, passing the new upstream input and a distinct output prefix:
+
+```bash
+root -l -b -q 'draw_v2pt_correlation_broad_cent.cpp("/path/to/myAnalysisResultV2PtRho_nch_threshold_classes.root", "rho_nch_threshold_classes")'
+```
+
+It computes rho from each original broad bin, with no artificial subdivision.
+Run 2 has different (5%) bins; an overlay is a comparison with different bin
+widths, not an exact matched-bin correction. For fitted/1% output, retain the
+original downstream macro and its explicit merge-order alternatives.
+
+Validation macros (run from `test/`, without ACLiC):
+
+```bash
+root -l -b -q test_v2ptrho_nch_centrality.cpp
+root -l -b -q test_v2ptrho_threshold_classes.cpp
+```
+
+The first checks the curve, threshold equalities, tails and invalid configs.
+The second constructs two events in one threshold class but separate fitted
+bins, checks broad-bin a/b/c against independent Q-vector sums, and verifies
+that broad covariance differs from fine-bin subtraction. Both modes must keep
+the existing profile counts and report the correct mapping in ROOT metadata.
 
 ## Additional charged rho inputs with unit event weights
 

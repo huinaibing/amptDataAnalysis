@@ -86,8 +86,13 @@ struct V2PtRhoQaConfig {
 
 struct NchCentralityConfig {
   bool enabled = false;
+  bool useThresholdClasses = false;
   PtRange ptRange{0.2, 3.0};
   double absEtaMax = 0.8;
+  // Descending Nch thresholds; the corresponding percentile bins live in axes.
+  std::vector<double> thresholds;
+  AxisConfig thresholdAxis;
+  std::vector<double> classMidpoints;
   // C = p0 + p1*u + p2*u^2 + p3*u^3, u = log1p(Nch), clipped to [0,100].
   // Coefficients come from the standalone fit and live in the task JSON,
   // so local, parallel and Condor jobs share exactly the same calibration.
@@ -195,6 +200,7 @@ struct AnalysisConfig {
   double v2PtRhoShortLivedCtauMaxCm = 1.0;
   AxisConfig v2PtRhoNChargedAxis;
   AxisConfig v2PtRhoQaNChargedAxis;
+  AxisConfig v2PtRhoQaNchThresholdAxis;
   V2PtRhoQaConfig v2PtRhoQa{
       {AxisBinning::Uniform, 90, 0., 90., {}},
       {AxisBinning::Variable,
@@ -372,6 +378,40 @@ readNchCentralityConfig(const nlohmann::json &output,
   if (output.contains("nch_centrality")) {
     const auto &calibration = output.at("nch_centrality");
     result.enabled = calibration.value("enabled", false);
+    result.useThresholdClasses = calibration.value("use_threshold_classes", false);
+    if (result.useThresholdClasses && !result.enabled) {
+      throw std::runtime_error(name + ": threshold classes require nch_centrality.enabled=true");
+    }
+    if (calibration.contains("thresholds")) {
+      result.thresholds = calibration.at("thresholds").get<std::vector<double>>();
+      if (result.thresholds.empty()) {
+        throw std::runtime_error(name + ": Nch thresholds must not be empty");
+      }
+      for (std::size_t i = 0; i < result.thresholds.size(); ++i) {
+        if (!std::isfinite(result.thresholds[i]) || result.thresholds[i] < 0. ||
+            (i > 0 && result.thresholds[i] >= result.thresholds[i - 1])) {
+          throw std::runtime_error(name + ": Nch thresholds must be finite, nonnegative and strictly decreasing");
+        }
+      }
+    }
+    if (result.useThresholdClasses) {
+      if (result.thresholds.empty() || !output.contains("axes") ||
+          !output.at("axes").contains("nch_threshold_centrality")) {
+        throw std::runtime_error(name + ": threshold classes require thresholds and axes.nch_threshold_centrality");
+      }
+      result.thresholdAxis = readAxisConfig(
+          output.at("axes").at("nch_threshold_centrality"),
+          name + ".axes.nch_threshold_centrality");
+      const auto edges = makeAxisEdges(result.thresholdAxis);
+      if (edges.size() != result.thresholds.size() + 2 || edges.front() != 0. ||
+          edges.back() != 100. ||
+          !std::all_of(edges.begin(), edges.end(), [](double x) { return std::isfinite(x); })) {
+        throw std::runtime_error(name + ": Nch class axis must have thresholds.size()+1 bins covering [0,100]");
+      }
+      for (std::size_t i = 1; i < edges.size(); ++i) {
+        result.classMidpoints.push_back((edges[i - 1] + edges[i]) / 2.);
+      }
+    }
     result.absEtaMax = calibration.value("abs_eta_max", result.absEtaMax);
     if (calibration.contains("pt_range")) {
       result.ptRange = readPtRange(calibration.at("pt_range"),
@@ -384,9 +424,9 @@ readNchCentralityConfig(const nlohmann::json &output,
       }
       result.coefficients = curve.at("coefficients").get<std::vector<double>>();
       result.fitNchRange = curve.at("fit_nch_range").get<std::vector<double>>();
-    } else if (result.enabled) {
+    } else if (result.enabled && !result.useThresholdClasses) {
       throw std::runtime_error(
-          "Enabled nch_centrality requires a fitted curve; threshold mapping is no longer used");
+          "Enabled nch_centrality requires a fitted curve or explicit threshold classes");
     }
   }
   if (!std::isfinite(result.absEtaMax) || result.absEtaMax <= 0. ||
@@ -395,7 +435,8 @@ readNchCentralityConfig(const nlohmann::json &output,
       result.ptRange.max <= result.ptRange.min) {
     throw std::runtime_error("Invalid " + name + ".nch_centrality selection");
   }
-  if (!result.coefficients.empty() || !result.fitNchRange.empty() || result.enabled) {
+  if (!result.coefficients.empty() || !result.fitNchRange.empty() ||
+      (result.enabled && !result.useThresholdClasses)) {
     if (result.coefficients.size() != 4 || result.fitNchRange.size() != 2 ||
         !std::all_of(result.coefficients.begin(), result.coefficients.end(),
                      [](double p) { return std::isfinite(p); }) ||
@@ -737,6 +778,11 @@ inline AnalysisConfig loadAnalysisConfig(
         "v2_pt_rho_output.qa_axes.n_charged");
     config.v2PtRhoQa = readV2PtRhoQaConfig(
         v2PtRhoOutput, "v2_pt_rho_output.qa_axes");
+    if (config.v2PtRhoNchCentrality.useThresholdClasses) {
+      config.v2PtRhoQaNchThresholdAxis = readAxisConfig(
+          v2PtRhoOutput.at("qa_axes").at("nch_threshold_centrality"),
+          "v2_pt_rho_output.qa_axes.nch_threshold_centrality");
+    }
   }
   if (document.contains("c22_delta_pt_output")) {
     const auto &c22Output = document.at("c22_delta_pt_output");
