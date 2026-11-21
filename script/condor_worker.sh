@@ -62,7 +62,11 @@ if [[ $mode == analysis ]]; then
 else
     [[ $(wc -l < "$scratch/merge_inputs.txt") -eq $SHARD_COUNT ]] || die "合并清单数量不正确。"
     list_arg=$(root_quote "$scratch/merge_inputs.txt")
-    call=$(printf 'merge_results.cpp("%s","%s")' "$output_arg" "$list_arg")
+    rho2_merge=false
+    if [[ $MACRO == calculate_rho2_pid ]]; then
+        rho2_merge=true
+    fi
+    call=$(printf 'merge_results.cpp("%s","%s",%s)' "$output_arg" "$list_arg" "$rho2_merge")
 fi
 
 # -n 避免用户 rootlogon.C 加载已安装的 O2Physics 同名类。

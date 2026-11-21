@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
     echo "Usage: $0 <macro> <workers> [input-json] [output-root] [max-files] [max-configs] [analysis-json]" >&2
-    echo "Macros: calculate_v2ptrho, calculate_c22deltapt, calculate_pidptcorrelations, calculate_flowGfwOmegaXi, calculate_flowPbpbPikp, calculate_ptspectra, calculate_pid_v2_rp_gap_variance, calculate_pid_charged_sc" >&2
+    echo "Macros: calculate_v2ptrho, calculate_c22deltapt, calculate_pidptcorrelations, calculate_flowGfwOmegaXi, calculate_flowPbpbPikp, calculate_ptspectra, calculate_pid_v2_rp_gap_variance, calculate_pid_charged_sc, calculate_rho2_pid" >&2
     exit 2
 }
 
@@ -20,6 +20,7 @@ case "$macro" in
     calculate_ptspectra) default_output=myAnalysisResultPtSpectra.root ;;
     calculate_pid_v2_rp_gap_variance) default_output=pid_v2_rp_gap_moments.root; default_input=../config/cent_cfg_ampt.json ;;
     calculate_pid_charged_sc) default_output=pid_charged_sc_moments.root; default_input=../config/cent_cfg_ampt.json ;;
+    calculate_rho2_pid) default_output=rho2_pid_moments.root; default_input=../config/cent_cfg_ampt.json ;;
     *) usage ;;
 esac
 [[ $workers =~ ^[1-9][0-9]*$ ]] || usage
@@ -81,7 +82,11 @@ fi
 printf '%s\n' "${parts[@]}" > "$part_dir/inputs.txt"
 output_arg=$(root_quote "$output")
 input_list_arg=$(root_quote "$part_dir/inputs.txt")
-merge_call=$(printf 'merge_results.cpp("%s","%s")' "$output_arg" "$input_list_arg")
+rho2_merge=false
+if [[ $macro == calculate_rho2_pid ]]; then
+    rho2_merge=true
+fi
+merge_call=$(printf 'merge_results.cpp("%s","%s",%s)' "$output_arg" "$input_list_arg" "$rho2_merge")
 if ! root -n -l -b -q "$merge_call"; then
     echo "Merge failed; logs and partial files are in $part_dir" >&2
     exit 1

@@ -57,6 +57,7 @@ task_dirs = {
     "calculate_ptspectra": "pt-spectra",
     "calculate_pid_v2_rp_gap_variance": "pid-v2-rp-gap-moments",
     "calculate_pid_charged_sc": "pid-charged-sc",
+    "calculate_rho2_pid": "rho2-pid",
 }
 
 def check(condition, message):

@@ -9,9 +9,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ampt_analysis {
@@ -93,6 +95,24 @@ struct NchCentralityConfig {
   std::vector<double> fitNchRange;
 };
 
+struct Rho2PidOutputConfig {
+  OutputConfig grouped{
+      false, false,
+      {AxisBinning::Uniform, 90, 0., 90., {}},
+      {AxisBinning::Uniform, 500, 0.2, 3., {}},
+      {AxisBinning::Uniform, 30, 0., 30., {}}};
+  AxisConfig ptAxis{AxisBinning::Uniform, 28, 0.2, 3., {}};
+  bool excludeShortLived = false;
+  double shortLivedCtauMaxCm = 1.;
+  double threeSubeventMeanPtEtaMax = 0.4;
+  std::string centralityMode = "impact_parameter";
+  NchCentralityConfig nchCentrality;
+  PtRange activityPt{0.2, 3.};
+  double activityAbsEtaMin = 0.;
+  double activityAbsEtaMax = 0.8;
+  std::int64_t maxBufferedBins = 750000;
+};
+
 struct PtSpectraOutputConfig {
   double etaMin = -0.8;
   double etaMax = 0.8;
@@ -163,6 +183,7 @@ struct AnalysisConfig {
   // When enabled, calibrated Nch percentiles take priority over the legacy
   // impact-parameter / raw-Nch switch. Other workflows do not use this.
   NchCentralityConfig v2PtRhoNchCentrality;
+  Rho2PidOutputConfig rho2PidOutput;
   // Additional charged pT variances (unit-event and combination-weighted)
   // use this interval. Covariance keeps the central mean-pT sample.
   double v2PtRhoPtVarianceEtaMax = 0.8;
@@ -345,7 +366,8 @@ inline V2PtRhoQaConfig readV2PtRhoQaConfig(const nlohmann::json &document,
 }
 
 inline NchCentralityConfig
-readNchCentralityConfig(const nlohmann::json &output) {
+readNchCentralityConfig(const nlohmann::json &output,
+                        const std::string &name = "v2_pt_rho_output") {
   NchCentralityConfig result;
   if (output.contains("nch_centrality")) {
     const auto &calibration = output.at("nch_centrality");
@@ -353,7 +375,7 @@ readNchCentralityConfig(const nlohmann::json &output) {
     result.absEtaMax = calibration.value("abs_eta_max", result.absEtaMax);
     if (calibration.contains("pt_range")) {
       result.ptRange = readPtRange(calibration.at("pt_range"),
-                                  "v2_pt_rho_output.nch_centrality.pt_range");
+                                  name + ".nch_centrality.pt_range");
     }
     if (calibration.contains("curve")) {
       const auto &curve = calibration.at("curve");
@@ -371,7 +393,7 @@ readNchCentralityConfig(const nlohmann::json &output) {
       !std::isfinite(result.ptRange.min) || result.ptRange.min < 0. ||
       !std::isfinite(result.ptRange.max) ||
       result.ptRange.max <= result.ptRange.min) {
-    throw std::runtime_error("Invalid v2_pt_rho_output.nch_centrality selection");
+    throw std::runtime_error("Invalid " + name + ".nch_centrality selection");
   }
   if (!result.coefficients.empty() || !result.fitNchRange.empty() || result.enabled) {
     if (result.coefficients.size() != 4 || result.fitNchRange.size() != 2 ||
@@ -391,6 +413,51 @@ readNchCentralityConfig(const nlohmann::json &output) {
     }
   }
   return result;
+}
+
+inline Rho2PidOutputConfig
+readRho2PidOutputConfig(const nlohmann::json &document, double gap) {
+  const std::string name = "rho2_pid_output";
+  Rho2PidOutputConfig output;
+  output.grouped = readOutputConfig(document, name);
+  if (document.contains("max_buffered_bins")) {
+    const auto &limit = document.at("max_buffered_bins");
+    if (!limit.is_number_integer() || limit.get<std::int64_t>() <= 0) {
+      throw std::runtime_error(name + ".max_buffered_bins must be a positive integer");
+    }
+    output.maxBufferedBins = limit.get<std::int64_t>();
+  }
+  output.ptAxis = readAxisConfig(document.at("axes").at("pt"), name + ".axes.pt");
+  const auto &selection = document.at("selection");
+  output.excludeShortLived = selection.value("exclude_short_lived", false);
+  output.shortLivedCtauMaxCm = selection.value("short_lived_ctau_max_cm", 1.);
+  output.threeSubeventMeanPtEtaMax =
+      selection.value("three_subevent_mean_pt_abs_eta_max", gap);
+  if (!std::isfinite(output.shortLivedCtauMaxCm) ||
+      output.shortLivedCtauMaxCm < 0. ||
+      !(output.threeSubeventMeanPtEtaMax > 0. &&
+        output.threeSubeventMeanPtEtaMax <= gap)) {
+    throw std::runtime_error(name + " requires nonnegative c*tau and a three-subevent mean-pT eta window within the flow gap");
+  }
+  const auto &centrality = document.at("centrality");
+  output.centralityMode = centrality.at("mode").get<std::string>();
+  output.nchCentrality = readNchCentralityConfig(centrality, name + ".centrality");
+  if (output.centralityMode == "activity") {
+    const auto &activity = centrality.at("activity");
+    output.activityPt = readPtRange(activity.at("pt_range"), name + ".centrality.activity.pt_range");
+    output.activityAbsEtaMin = activity.at("abs_eta_min").get<double>();
+    output.activityAbsEtaMax = activity.at("abs_eta_max").get<double>();
+    if (!(0. <= output.activityAbsEtaMin &&
+          output.activityAbsEtaMin < output.activityAbsEtaMax &&
+          std::isfinite(output.activityAbsEtaMax))) {
+      throw std::runtime_error("Invalid " + name + ".centrality.activity eta acceptance");
+    }
+  } else if (output.centralityMode != "impact_parameter" &&
+             !(output.centralityMode == "nch_calibrated" &&
+               output.nchCentrality.enabled)) {
+    throw std::runtime_error(name + " centrality requires impact_parameter, activity or an enabled nch_calibrated curve");
+  }
+  return output;
 }
 
 inline PidPtCorrelationsOutputConfig
@@ -584,7 +651,8 @@ readFlowPbpbPikpOutputConfig(const nlohmann::json &document,
 }
 
 inline AnalysisConfig loadAnalysisConfig(
-    const std::string &jsonPath, const std::string &requiredOutput = "") {
+    const std::string &jsonPath, const std::string &requiredOutput = "",
+    nlohmann::json *sourceDocument = nullptr) {
   std::ifstream input(jsonPath);
   if (!input.is_open()) {
     throw std::runtime_error("Cannot open analysis configuration: " +
@@ -621,6 +689,10 @@ inline AnalysisConfig loadAnalysisConfig(
 
   // Task files contain only their own output block; validate every block
   // that is present, while the caller requires the one used by its workflow.
+  if (document.contains("rho2_pid_output")) {
+    config.rho2PidOutput =
+        readRho2PidOutputConfig(document.at("rho2_pid_output"), config.flowEtaGap);
+  }
   if (document.contains("v2_pt_rho_output")) {
     const auto &v2PtRhoOutput = document.at("v2_pt_rho_output");
     config.v2PtRhoOutput =
@@ -707,6 +779,9 @@ inline AnalysisConfig loadAnalysisConfig(
       config.centralityReferenceRadiusSquared <= 0.) {
     throw std::runtime_error(
         "Centrality conversion constants must be positive");
+  }
+  if (sourceDocument) {
+    *sourceDocument = std::move(document);
   }
   return config;
 }

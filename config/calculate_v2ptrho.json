@@ -32,9 +32,9 @@
         "random_seed": 0
     },
     "v2_pt_rho_output": {
-        "use_impact_parameter_centrality": true,
+        "use_impact_parameter_centrality": false,
         "nch_centrality": {
-            "enabled": false,
+            "enabled": true,
             "pt_range": {"min": 0.2, "max": 3.0},
             "abs_eta_max": 0.8,
             "curve": {
