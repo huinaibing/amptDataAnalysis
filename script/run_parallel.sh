@@ -4,6 +4,7 @@ set -euo pipefail
 usage() {
     echo "Usage: $0 <macro> <workers> [input-json] [output-root] [max-files] [max-configs] [analysis-json]" >&2
     echo "Macros: calculate_v2ptrho, calculate_c22deltapt, calculate_pidptcorrelations, calculate_flowGfwOmegaXi, calculate_flowPbpbPikp, calculate_ptspectra, calculate_pid_v2_rp_gap_variance, calculate_pid_charged_sc, calculate_rho2_pid" >&2
+    echo "calculate_rho2_pid: a .txt output (default) writes a shard list and <stem>_shards/ without merging" >&2
     exit 2
 }
 
@@ -20,7 +21,9 @@ case "$macro" in
     calculate_ptspectra) default_output=myAnalysisResultPtSpectra.root ;;
     calculate_pid_v2_rp_gap_variance) default_output=pid_v2_rp_gap_moments.root; default_input=../config/cent_cfg_ampt.json ;;
     calculate_pid_charged_sc) default_output=pid_charged_sc_moments.root; default_input=../config/cent_cfg_ampt.json ;;
-    calculate_rho2_pid) default_output=rho2_pid_moments.root; default_input=../config/cent_cfg_ampt.json ;;
+    # .txt keeps rho2 batches as a shard list; a .root output merges all
+    # batches in one process, whose memory grows with the statistics.
+    calculate_rho2_pid) default_output=rho2_pid_moments.txt; default_input=../config/cent_cfg_ampt.json ;;
     *) usage ;;
 esac
 [[ $workers =~ ^[1-9][0-9]*$ ]] || usage
@@ -34,6 +37,21 @@ analysis=${7:-../config/$macro.json}
 command -v root >/dev/null || { echo "ROOT is not available; load ROOT first" >&2; exit 1; }
 
 cd "$(dirname "$0")"
+rho2_list=false
+if [[ $macro == calculate_rho2_pid ]]; then
+    if [[ $output == *.txt ]]; then
+        rho2_list=true
+        # Relative to script/, like the other default paths.
+        shard_dir="${output%.txt}_shards"
+        if [[ -e $shard_dir ]] && [[ -n $(ls -A "$shard_dir") ]]; then
+            echo "Shard directory $shard_dir is not empty; choose another output or remove it" >&2
+            exit 1
+        fi
+        mkdir -p "$shard_dir"
+    else
+        echo "Warning: a .root output merges every rho2 batch in one process; its memory grows with the number of events. Use a .txt output for large inputs." >&2
+    fi
+fi
 part_dir=$(mktemp -d "${TMPDIR:-/tmp}/ampt-shards.XXXXXX")
 parts=()
 pids=()
@@ -48,7 +66,11 @@ root_quote() {
 input=$(root_quote "$input")
 analysis=$(root_quote "$analysis")
 for (( shard = 0; shard < workers; ++shard )); do
-    part="$part_dir/part_${shard}.root"
+    if [[ $rho2_list == true ]]; then
+        part="$shard_dir/worker_${shard}.txt"
+    else
+        part="$part_dir/part_${shard}.root"
+    fi
     part_arg=$(root_quote "$part")
     parts+=("$part")
     if [[ $macro == calculate_c22deltapt ]]; then
@@ -77,6 +99,15 @@ done
 if (( failed )); then
     echo "A shard failed; logs and partial files are in $part_dir" >&2
     exit 1
+fi
+
+if [[ $rho2_list == true ]]; then
+    # Concatenate in worker order; each line is an absolute shard path.
+    cat "${parts[@]}" > "$output"
+    rm -f "${parts[@]}"
+    echo "Shard list: $output ($(wc -l < "$output") files in $shard_dir)"
+    rm -rf "$part_dir"
+    exit 0
 fi
 
 printf '%s\n' "${parts[@]}" > "$part_dir/inputs.txt"

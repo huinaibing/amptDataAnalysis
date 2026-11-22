@@ -35,6 +35,7 @@ AMPT truth 数据没有 reconstructed `sel8`、detector PID、track-quality、NU
 - 同时在 `pid-flow-pt-corr/meanptCentNbs` 下保存 POI-ref、ref-ref、Pure 和 mean-pT 的 `TProfile3D`，用于 v2-pT-rho 后处理。
 - QA 图 `hPt/hPhi/hEta/hCent` 与 O2 `processData` 同名，统一保存在 `pid-flow-pt-corr`。`hCent` 每个事件填一次；`hPt/hPhi/hEta` 只填充通过 charged-flow 选择的 tracks（带电 PDG、charged pT 范围和 flow eta 范围），使用单位权重；`hPhi` 填入 `[0, 2π)`，以匹配 O2 默认 phi 轴。
 - 四个 QA 轴必须从 `v2_pt_rho_output.qa_axes` 读取，不得在入口脚本中写死 binning。`hCent` 使用 `qa_axes.centrality`，它与 FlowContainer 使用的 `v2_pt_rho_output.axes.centrality` 相互独立；两者可以默认取相同边界，但修改其中一个时不要隐式改变另一个。
+- `nch_centrality.enabled=true` 时，`use_threshold_classes` 在拟合曲线与离散 Nch 阈值标定之间切换。当前 cfg 默认启用阈值模式：分析轴来自 `axes.nch_threshold_centrality`，`hCent` 独立使用 `qa_axes.nch_threshold_centrality`，默认均为 `0–5–10–20–…–100%`。关闭该开关恢复拟合曲线及原来的细分箱；不删除拟合系数或原来的轴。阈值模式在宽 bin 内累计各项 profile，保留各自权重，下游再算 `cov=a-b*c` 和 rho；上游不增加重复的组装图。模式、阈值和实际轴写入 `nchCentralityCalibration`，不同模式的结果不能混合合并。
 - 默认输出文件为 `myAnalysisResultV2PtRho.root`。
 
 ### `calculate_c22deltapt.cpp`

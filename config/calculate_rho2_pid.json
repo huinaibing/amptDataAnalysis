@@ -15,7 +15,7 @@
     },
     "bootstrap": {"random_seed": 0},
     "rho2_pid_output": {
-        "max_buffered_bins": 750000,
+        "max_buffered_bins": 4000000,
         "strict_pt_bounds": false,
         "strict_eta_bounds": false,
         "selection": {

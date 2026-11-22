@@ -64,6 +64,37 @@ script prints the location of per-process ROOT files and logs. Direct macro
 calls still work; their optional final arguments are `shardIndex` and
 `shardCount`.
 
+`calculate_rho2_pid` fills sparse moments in which almost every event adds new
+bins, so one merged file grows with the number of events and cannot be held in
+memory for the full sample. Its default `run_parallel.sh` output is therefore a
+shard list:
+
+```bash
+./run_parallel.sh calculate_rho2_pid 14 ../config/cent_cfg_ampt.json rho2_pid_moments.txt
+```
+
+Each process writes a complete `rho2-pid` file whenever
+`rho2_pid_output.max_buffered_bins` is reached, into
+`rho2_pid_moments_shards/`, and the `.txt` file lists them. No merge is done;
+pass the `.txt` file directly to `draw_rho2_pid.cpp`, which reduces each listed
+file separately. Per-process memory is about 1 GB with the default
+`max_buffered_bins` of 4000000; the shards take roughly 6 KB per event on disk.
+The script refuses a non-empty shard directory. A `.root` output still runs the
+old single-file merge and is suitable only for small inputs.
+
+Condor follows the same scheme (`config/condor/submit_rho2_pid_ampt.conf`,
+`submit_rho2_pid_hydro.conf`; `OUTPUT_NAME` must end in `.txt`). Each analysis
+node uploads its `part_<k>_NNNNN.root` shards and then `part_<k>.txt`; the final
+node does not run ROOT, but checks that every listed shard exists on EOS and
+uploads the combined list. The list holds `/eos/...` paths, which `TFile` opens
+directly on lxplus. After copying the shards elsewhere, regenerate the list,
+for example `ls "$PWD"/part_*_*.root > rho2_list.txt`.
+
+Memory per process measured with ROOT 6.36: `calculate_v2ptrho` about 0.7 GB
+with the Nch threshold classes and about 1.4 GB with 90 one-percent centrality
+bins; it does not grow with the number of events. Keep the total below the
+available memory minus a few GB.
+
 On the CERN server, generate the input JSON with `update_ampt_json_eos.sh`
 from the repository root, after setting its path variables. Then run, for
 example:

@@ -68,8 +68,12 @@ check(macro in task_dirs, "不支持的 MACRO。")
 check(not str(run).startswith("/eos/"), "提交文件和日志必须放在 AFS/本地目录。")
 # DAG and submit macros use unquoted simple paths; reject ambiguous characters.
 check(re.fullmatch(r"/[A-Za-z0-9_./-]+", str(run)), "SUBMIT_DIR 不能包含空格或特殊字符。")
-check(re.fullmatch(r"[A-Za-z0-9_.-]+\.root", output_name), "OUTPUT_NAME 必须是简单的 .root 文件名。")
-check(not re.fullmatch(r"part_[0-9]+\.root", output_name), "最终文件名不能与分片文件名相同。")
+# rho2-pid 不合并 THnSparse：每个分析节点上传自己的分片文件和清单，
+# 最终输出是汇总所有分片 EOS 路径的 .txt 清单，可直接传给 draw_rho2_pid.cpp。
+result_suffix = ".txt" if macro == "calculate_rho2_pid" else ".root"
+check(re.fullmatch(r"[A-Za-z0-9_.-]+" + re.escape(result_suffix), output_name),
+      f"OUTPUT_NAME 必须是简单的 {result_suffix} 文件名。")
+check(not re.fullmatch(r"part_[0-9]+(_[0-9]+)?\.(root|txt)", output_name), "最终文件名不能与分片文件名相同。")
 check(re.fullmatch(r"root://[A-Za-z0-9_.:-]+", endpoint), "EOS_INPUT_ENDPOINT 格式无效。")
 check(re.fullmatch(r"root://[A-Za-z0-9_.:-]+//eos/[A-Za-z0-9_./-]+", eos_dir), "EOS_OUTPUT_DIR 必须是 EOS XRootD 目录 URI。")
 check(root_setup.startswith("/") and "\n" not in root_setup, "ROOT_SETUP 必须是 worker 可访问的绝对路径。")
@@ -121,7 +125,7 @@ settings = {
 (run / "job_config.sh").write_text("".join(key + "=" + shlex.quote(value) + "\n"
                                            for key, value in settings.items()))
 eos_output = eos_dir.rstrip("/") + "/" + run.name + "/"
-(run / "merge_inputs.txt").write_text("".join(eos_output + f"part_{shard}.root\n"
+(run / "merge_inputs.txt").write_text("".join(eos_output + f"part_{shard}{result_suffix}\n"
                                              for shard in range(shards)))
 for name in ("run.sub", "condor_worker.sh"):
     shutil.copy2(repo / "script" / name, run / name)
@@ -134,7 +138,7 @@ for shard in range(shards):
     node = f"SHARD_{shard}"
     parents.append(node)
     lines += [f"JOB {node} run.sub",
-              f'VARS {node} mode="analysis" shard="{shard}" result="part_{shard}.root" expected="{expected[shard]}" eos_output="{eos_output}"',
+              f'VARS {node} mode="analysis" shard="{shard}" result="part_{shard}{result_suffix}" expected="{expected[shard]}" eos_output="{eos_output}"',
               f"RETRY {node} {retries}"]
 lines += ["JOB MERGE run.sub",
           f'VARS MERGE mode="merge" shard="0" result="{output_name}" expected="{shards}" eos_output="{eos_output}"',

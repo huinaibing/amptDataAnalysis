@@ -7,7 +7,10 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 
 namespace {
 class Rho2BatchFiles {
@@ -43,8 +46,77 @@ private:
   std::vector<std::string> files;
 };
 
+// Shard-list output: every flushed batch is a complete rho2-pid file and is
+// kept as is. The list file names them in order; draw_rho2_pid reduces each
+// listed file separately, so no process ever holds the merged THnSparse.
+class Rho2ShardList {
+public:
+  explicit Rho2ShardList(std::string listFile)
+      : listFile(std::move(listFile)),
+        stem(this->listFile.substr(0, this->listFile.size() - 4)) {}
+
+  bool empty() const { return files.empty(); }
+  std::size_t size() const { return files.size(); }
+
+  std::string next() {
+    std::ostringstream name;
+    name << stem << '_' << std::setw(5) << std::setfill('0') << files.size() << ".root";
+    files.push_back(std::filesystem::absolute(name.str()).lexically_normal().string());
+    return files.back();
+  }
+
+  // Write to a temporary name first so an interrupted job never leaves a
+  // list that looks complete.
+  void writeList() const {
+    const std::string temporary = listFile + ".tmp";
+    {
+      std::ofstream list(temporary, std::ios::trunc);
+      for (const auto &file : files) {
+        list << file << '\n';
+      }
+      if (!list.flush()) {
+        throw std::runtime_error("Cannot write rho2-pid shard list: " + temporary);
+      }
+    }
+    std::filesystem::rename(temporary, listFile);
+  }
+
+private:
+  std::string listFile;
+  std::string stem;
+  std::vector<std::string> files;
+};
+
+bool hasSuffix(const std::string &value, const std::string &suffix) {
+  return value.size() > suffix.size() &&
+         value.compare(value.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+void writeRho2Metadata(TDirectory &task, const nlohmann::json &savedSettings) {
+  const nlohmann::json schema = {
+      {"species", ampt_rho2_pid::speciesLabels},
+      {"validity_mask", "bit X: has POI-ref pairs; bit 6+Y: has mean-pT tracks; bit 12: has ref-ref pairs; species indices start at zero"},
+      {"pair_sample", "requires POI-ref pairs, ref-ref pairs and at least one Y track"},
+      {"flow", "charged gap pairs counted once; PID numerator and pair count summed across both POI orientations"},
+      {"inclusive", "Baseline follows the reference macro's charged mean-pT gate and per-orientation |correlator|<1 cut"},
+      {"legacy_diagonal", "Baseline grouped inputs follow calculate_v2ptrho acceptance and multiply both correlator weights by N_Y"},
+      {"differential", "spectra count selected POI in the flow eta intervals with valid charged mean-pT; both orientations are included"},
+      {"dilution_mask", "bit 0: pion-to-kaon feasible; bit 1: pion-to-proton feasible"},
+      {"dilution", "uniform pion sampling without replacement matching the target count separately in A, B and C"},
+      {"subsample_unit", "stored final-state event (input configuration, file number, event position)"},
+      {"hydro_parent_event_id_available", false},
+      {"moments", "bin contents are additive sums; statistical resampling uses the common subsample axis"}};
+  const TNamed schemaMetadata("schema", schema.dump().c_str());
+  const TNamed configMetadata("analysisConfig", savedSettings.dump().c_str());
+  if (task.WriteTObject(&schemaMetadata) <= 0 ||
+      task.WriteTObject(&configMetadata) <= 0) {
+    throw std::runtime_error("Cannot write rho2-pid metadata");
+  }
+}
+
 void writeRho2Batch(const char *path, ampt_rho2_pid::Output &baseline,
-                    ampt_rho2_pid::Output &threeSubevent) {
+                    ampt_rho2_pid::Output &threeSubevent,
+                    const nlohmann::json *savedSettings = nullptr) {
   TFile file(path, "RECREATE");
   if (file.IsZombie()) {
     throw std::runtime_error(std::string("Cannot create output file: ") + path);
@@ -57,6 +129,9 @@ void writeRho2Batch(const char *path, ampt_rho2_pid::Output &baseline,
   }
   baseline.writeAndReset(*baselineDir);
   threeSubevent.writeAndReset(*threeSubeventDir);
+  if (savedSettings) {
+    writeRho2Metadata(*task, *savedSettings);
+  }
   file.Close();
   if (file.TestBit(TFile::kWriteError)) {
     throw std::runtime_error(std::string("Failed to write output file: ") + path);
@@ -65,6 +140,10 @@ void writeRho2Batch(const char *path, ampt_rho2_pid::Output &baseline,
 } // namespace
 
 // Produce the additive inputs for rho2(v2, [pT]) and rho2(v2^2, [pT]).
+// An outputFile ending in ".txt" selects shard-list output: batches are kept
+// as <stem>_NNNNN.root and listed in outputFile, with memory bounded by
+// rho2_pid_output.max_buffered_bins. A ".root" outputFile merges all batches
+// into one file; that merge holds every filled bin and grows with statistics.
 void calculate_rho2_pid(
     const char *inputConfigFile = "../config/cent_cfg_ampt.json",
     const char *outputFile = "rho2_pid_moments.root",
@@ -90,7 +169,9 @@ void calculate_rho2_pid(
                                  centTitle, false);
   ampt_rho2_pid::Output threeSubevent(centEdges, meanPtEdges, groupEdges, ptEdges,
                                       centTitle, true);
+  const bool shardListOutput = hasSuffix(outputFile, ".txt");
   Rho2BatchFiles batches;
+  Rho2ShardList shards(outputFile);
   const Long64_t processedEvents = forEachConfiguredEvent(
       inputConfigFile, maxFilesPerConfig, maxConfigs, shardIndex, shardCount,
       [&](const Event &event, const CentralityConfig &, const EventIdentity &identity) {
@@ -100,9 +181,24 @@ void calculate_rho2_pid(
         baseline.fill(samples, group);
         threeSubevent.fill(samples, group);
         if (baseline.bufferedBins() + threeSubevent.bufferedBins() >= settings.maxBufferedBins) {
-          writeRho2Batch(batches.next().c_str(), baseline, threeSubevent);
+          if (shardListOutput) {
+            writeRho2Batch(shards.next().c_str(), baseline, threeSubevent, &savedSettings);
+          } else {
+            writeRho2Batch(batches.next().c_str(), baseline, threeSubevent);
+          }
         }
       });
+
+  if (shardListOutput) {
+    // An empty selection still yields one valid shard with zero events.
+    if (shards.empty() || baseline.bufferedBins() + threeSubevent.bufferedBins() > 0) {
+      writeRho2Batch(shards.next().c_str(), baseline, threeSubevent, &savedSettings);
+    }
+    shards.writeList();
+    std::cout << "Processed " << processedEvents << " AMPT events; wrote "
+              << outputFile << " (" << shards.size() << " shard files).\n";
+    return;
+  }
 
   if (batches.empty()) {
     writeRho2Batch(outputFile, baseline, threeSubevent);
@@ -118,25 +214,7 @@ void calculate_rho2_pid(
   if (file.IsZombie() || !file.IsWritable() || !task) {
     throw std::runtime_error(std::string("Cannot update output file: ") + outputFile);
   }
-  const nlohmann::json schema = {
-      {"species", ampt_rho2_pid::speciesLabels},
-      {"validity_mask", "bit X: has POI-ref pairs; bit 6+Y: has mean-pT tracks; bit 12: has ref-ref pairs; species indices start at zero"},
-      {"pair_sample", "requires POI-ref pairs, ref-ref pairs and at least one Y track"},
-      {"flow", "charged gap pairs counted once; PID numerator and pair count summed across both POI orientations"},
-      {"inclusive", "Baseline follows the reference macro's charged mean-pT gate and per-orientation |correlator|<1 cut"},
-      {"legacy_diagonal", "Baseline grouped inputs follow calculate_v2ptrho acceptance and multiply both correlator weights by N_Y"},
-      {"differential", "spectra count selected POI in the flow eta intervals with valid charged mean-pT; both orientations are included"},
-      {"dilution_mask", "bit 0: pion-to-kaon feasible; bit 1: pion-to-proton feasible"},
-      {"dilution", "uniform pion sampling without replacement matching the target count separately in A, B and C"},
-      {"subsample_unit", "stored final-state event (input configuration, file number, event position)"},
-      {"hydro_parent_event_id_available", false},
-      {"moments", "bin contents are additive sums; statistical resampling uses the common subsample axis"}};
-  const TNamed schemaMetadata("schema", schema.dump().c_str());
-  const TNamed configMetadata("analysisConfig", savedSettings.dump().c_str());
-  if (task->WriteTObject(&schemaMetadata) <= 0 ||
-      task->WriteTObject(&configMetadata) <= 0) {
-    throw std::runtime_error("Cannot write rho2-pid metadata");
-  }
+  writeRho2Metadata(*task, savedSettings);
   file.Close();
   if (file.TestBit(TFile::kWriteError)) {
     throw std::runtime_error(std::string("Failed to write output file: ") + outputFile);
