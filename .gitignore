@@ -6,3 +6,4 @@
 !config/
 !config/*.json
 script/condor_runs/
+**/*.txt
