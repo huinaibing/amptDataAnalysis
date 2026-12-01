@@ -32,9 +32,9 @@
         "random_seed": 0
     },
     "v2_pt_rho_output": {
-        "use_impact_parameter_centrality": false,
+        "use_impact_parameter_centrality": true,
         "nch_centrality": {
-            "enabled": true,
+            "enabled": false,
             "use_threshold_classes": true,
             "thresholds": [2321, 1884, 1250, 800, 482, 268, 134, 59, 23, 8],
             "pt_range": {"min": 0.2, "max": 3.0},
