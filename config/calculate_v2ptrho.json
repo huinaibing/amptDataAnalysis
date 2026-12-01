@@ -35,7 +35,7 @@
         "use_impact_parameter_centrality": true,
         "nch_centrality": {
             "enabled": false,
-            "use_threshold_classes": true,
+            "use_threshold_classes": false,
             "thresholds": [2321, 1884, 1250, 800, 482, 268, 134, 59, 23, 8],
             "pt_range": {"min": 0.2, "max": 3.0},
             "abs_eta_max": 0.8,
