@@ -1,20 +1,25 @@
-#include "../analysisConfig.h"
-#include "../analysisUtils.h"
-#include "../utils.h"
+#include "../include/analysisConfig.h"
+#include "../include/analysisUtils.h"
+#include "../include/utils.h"
 
 #include "../external/o2physics/AxisSpec.h"
 #include "../external/o2physics/FlowContainerRoot.h"
 #include "../external/o2physics/GFWRoot.h"
 #include "TFile.h"
 #include "TH1D.h"
+#include "TH2D.h"
 #include "TObjArray.h"
 #include "TMath.h"
 #include "TProfile3D.h"
 
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ampt_v2_pt_rho_macro
@@ -116,6 +121,32 @@ namespace ampt_v2_pt_rho_macro
   {
     directory.WriteTObject(&object, object.GetName());
   }
+
+  double hydroMotherEventRandomValue(unsigned int seed,
+                                    const std::string &filePrefix,
+                                    int fileNumber)
+  {
+    const std::string_view prefix(filePrefix);
+    const auto name = prefix.substr(prefix.find_last_of('/') + 1);
+    constexpr std::string_view hydroPrefix = "hydro_";
+    if (name.size() <= hydroPrefix.size() + 1 ||
+        name.substr(0, hydroPrefix.size()) != hydroPrefix || name.back() != '_')
+    {
+      throw std::runtime_error("Expected a hydro_<ClusterId>_ input prefix: " + filePrefix);
+    }
+    const char *clusterBegin = name.data() + hydroPrefix.size();
+    const char *clusterEnd = name.data() + name.size() - 1;
+    std::uint64_t clusterId = 0;
+    const auto parsed = std::from_chars(clusterBegin, clusterEnd, clusterId);
+    if (parsed.ec != std::errc{} || parsed.ptr != clusterEnd)
+    {
+      throw std::runtime_error("Invalid Hydro ClusterId in input prefix: " + filePrefix);
+    }
+    using ampt_analysis::mixEventKey;
+    const auto clusterKey = mixEventKey(mixEventKey(seed) ^ clusterId);
+    const auto key = mixEventKey(clusterKey ^ static_cast<std::uint64_t>(fileNumber));
+    return static_cast<double>(key >> 11) * (1.0 / 9007199254740992.0);
+  }
 } // namespace ampt_v2_pt_rho_macro
 
 /**
@@ -125,8 +156,8 @@ namespace ampt_v2_pt_rho_macro
  * For a quick test, set maxFilesPerConfig=1 and maxConfigs=1. Negative limits
  * preserve the original full-input behavior.
  */
-void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
-                       const char *outputFile = "myAnalysisResultV2PtRho.root",
+void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg_ampt.json",
+                       const char *outputFile = "../results/myAnalysisResultV2PtRho.root",
                        int maxFilesPerConfig = -1, int maxConfigs = -1,
                        const char *analysisConfigFile =
                            "../config/calculate_v2ptrho.json",
@@ -212,9 +243,26 @@ void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
   GFW gfw;
   CorrConfigManager manager(&gfw, config.flowEtaGap, config.flowEtaMax);
 
+  std::unique_ptr<TH2D> hydroMotherEvents;
+  std::unique_ptr<TH2D> hydroHadronSamples;
+  std::vector<bool> countedMotherEvent;
+  double motherRandomValue = 0.;
+  if (config.v2PtRhoGroupByHydroMotherEvent)
+  {
+    const char *centralityTitle = usePercentileCentrality ? "Centrality (%)" : "N_{charged}";
+    const int nCentralityBins = static_cast<int>(centralityEdges.size()) - 1;
+    hydroMotherEvents = std::make_unique<TH2D>(
+        "hHydroMotherEventsByGroup", (std::string("Input mother events;") + centralityTitle + ";Subsample").c_str(),
+        nCentralityBins, centralityEdges.data(), nBootstrap, bootstrapEdges.data());
+    hydroHadronSamples = std::make_unique<TH2D>(
+        "hHydroHadronSamplesByGroup", (std::string("Input hadron samples;") + centralityTitle + ";Subsample").c_str(),
+        nCentralityBins, centralityEdges.data(), nBootstrap, bootstrapEdges.data());
+    countedMotherEvent.resize(nCentralityBins + 2);
+  }
+
   const Long64_t processedEvents = forEachConfiguredEvent(
       inputConfigFile, maxFilesPerConfig, maxConfigs, shardIndex, shardCount,
-      [&](const Event &event, const CentralityConfig &,
+      [&](const Event &event, const CentralityConfig &input,
           const EventIdentity &identity)
       {
         gfw.Clear();
@@ -248,9 +296,27 @@ void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
                        ? centralityFromImpactParameter(event.imp, config)
                        : static_cast<double>(nCharged));
         hCent.Fill(centrality);
-        const double randomValue = bootstrapRandomValue(config.randomSeed, identity);
+        if (config.v2PtRhoGroupByHydroMotherEvent && identity.eventIndex == 0)
+        {
+          motherRandomValue = hydroMotherEventRandomValue(
+              config.randomSeed, input.path, identity.fileNumber);
+          std::fill(countedMotherEvent.begin(), countedMotherEvent.end(), false);
+        }
+        const double randomValue = config.v2PtRhoGroupByHydroMotherEvent
+                                       ? motherRandomValue
+                                       : bootstrapRandomValue(config.randomSeed, identity);
         const double bootstrap =
             sampleAxisCoordinate(bootstrapEdges, randomValue);
+        if (hydroMotherEvents)
+        {
+          const int centBin = hydroMotherEvents->GetXaxis()->FindFixBin(centrality);
+          if (!countedMotherEvent[centBin])
+          {
+            hydroMotherEvents->Fill(centrality, bootstrap);
+            countedMotherEvent[centBin] = true;
+          }
+          hydroHadronSamples->Fill(centrality, bootstrap);
+        }
         const Event::PtMoments &chargedMoments = samples.charged;
         if (chargedMoments.count == 0)
         {
@@ -364,6 +430,19 @@ void calculate_v2ptrho(const char *inputConfigFile = "../config/cent_cfg.json",
   }
 
   TDirectory *taskDirectory = outputFileHandle.mkdir("pid-flow-pt-corr");
+  if (hydroMotherEvents)
+  {
+    const nlohmann::json metadata = {
+        {"unit", "hydro_mother_event"},
+        {"key", "ClusterId,ProcId"},
+        {"random_seed", config.randomSeed},
+        {"subsamples", nBootstrap},
+        {"mother_event_count", "Once per input file and analysis centrality bin before physics profile selections"}};
+    TNamed grouping("hydroMotherEventGrouping", metadata.dump().c_str());
+    writeObject(*taskDirectory, grouping);
+    writeObject(*taskDirectory, *hydroMotherEvents);
+    writeObject(*taskDirectory, *hydroHadronSamples);
+  }
   if (useNchCentrality)
   {
     const auto &calibration = config.v2PtRhoNchCentrality;

@@ -106,10 +106,9 @@ json.loads(analysis_bytes)  # 打包前检查 JSON 语法。
 input_bytes = (json.dumps(inputs, indent=2, ensure_ascii=False) + "\n").encode()
 
 with tarfile.open(run / "analysis.tar.gz", "w:gz") as archive:
-    for header in sorted(repo.glob("*.h")):
-        archive.add(header, arcname="analysis/" + header.name)
-    for folder in ("dataFrame", "external"):
+    for folder in ("include", "dataFrame", "external"):
         archive.add(repo / folder, arcname="analysis/" + folder)
+    archive.add(repo / "results" / ".gitignore", arcname="analysis/results/.gitignore")
     for source in sorted((repo / "script").glob("*.cpp")):
         archive.add(source, arcname="analysis/script/" + source.name)
     for name, data in (("input.json", input_bytes), ("analysis.json", analysis_bytes)):
@@ -128,7 +127,7 @@ eos_output = eos_dir.rstrip("/") + "/" + run.name + "/"
 (run / "merge_inputs.txt").write_text("".join(eos_output + f"part_{shard}{result_suffix}\n"
                                              for shard in range(shards)))
 for name in ("run.sub", "condor_worker.sh"):
-    shutil.copy2(repo / "script" / name, run / name)
+    shutil.copy2(repo / "script" / "condor" / name, run / name)
 (run / "condor_worker.sh").chmod(0o755)
 (run / "logs").mkdir()
 

@@ -1,5 +1,5 @@
-#include "../analysisConfig.h"
-#include "../analysisUtils.h"
+#include "../include/analysisConfig.h"
+#include "../include/analysisUtils.h"
 
 #include "../external/o2physics/GFWRoot.h"
 
@@ -261,8 +261,8 @@ namespace ampt_gfw_omega_xi_macro
  * daughter PDG codes plus invariant-mass, rapidity and competing-mass cuts.
  */
 void calculate_flowGfwOmegaXi(
-    const char *inputConfigFile = "../config/cent_cfg.json",
-    const char *outputFile = "myAnalysisResultFlowGfwOmegaXi.root",
+    const char *inputConfigFile = "../config/cent_cfg_ampt.json",
+    const char *outputFile = "../results/myAnalysisResultFlowGfwOmegaXi.root",
     int maxFilesPerConfig = -1, int maxConfigs = -1,
     const char *analysisConfigFile = "../config/calculate_flowGfwOmegaXi.json",
     int shardIndex = 0, int shardCount = 1)

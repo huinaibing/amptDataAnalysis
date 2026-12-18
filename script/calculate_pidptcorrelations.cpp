@@ -1,5 +1,5 @@
-#include "../analysisConfig.h"
-#include "../analysisUtils.h"
+#include "../include/analysisConfig.h"
+#include "../include/analysisUtils.h"
 
 #include "../external/o2physics/AxisSpec.h"
 #include "../external/o2physics/FlowContainerRoot.h"
@@ -125,12 +125,12 @@ namespace ampt_pid_pt_correlations_macro
  *
  * Quick test:
  * root -l -b -q 'calculate_pidptcorrelations.cpp(
- * "../config/cent_cfg.json", "/tmp/amptPidPt.root", 1, 1,
+ * "../config/cent_cfg_ampt.json", "/tmp/amptPidPt.root", 1, 1,
  * "../config/calculate_pidptcorrelations.json")'
  */
 void calculate_pidptcorrelations(
-    const char *inputConfigFile = "../config/cent_cfg.json",
-    const char *outputFile = "myAnalysisResultPidPtCorrelations.root",
+    const char *inputConfigFile = "../config/cent_cfg_ampt.json",
+    const char *outputFile = "../results/myAnalysisResultPidPtCorrelations.root",
     int maxFilesPerConfig = -1, int maxConfigs = -1,
     const char *analysisConfigFile = "../config/calculate_pidptcorrelations.json",
     int shardIndex = 0, int shardCount = 1)

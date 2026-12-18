@@ -1,5 +1,5 @@
-#include "../analysisConfig.h"
-#include "../analysisUtils.h"
+#include "../include/analysisConfig.h"
+#include "../include/analysisUtils.h"
 
 #include "TDirectory.h"
 #include "TFile.h"
@@ -40,8 +40,8 @@ namespace ampt_pt_spectra_macro
  * read from the "pt_spectra_output" block in config/calculate_ptspectra.json.
  */
 void calculate_ptspectra(
-    const char *inputConfigFile = "../config/cent_cfg.json",
-    const char *outputFile = "myAnalysisResultPtSpectra.root",
+    const char *inputConfigFile = "../config/cent_cfg_ampt.json",
+    const char *outputFile = "../results/myAnalysisResultPtSpectra.root",
     int maxFilesPerConfig = -1, int maxConfigs = -1,
     const char *analysisConfigFile = "../config/calculate_ptspectra.json",
     int shardIndex = 0, int shardCount = 1)

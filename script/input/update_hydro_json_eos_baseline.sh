@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# update_hydro_json_eos_eps014.sh
-# 在 CERN EOS 服务器上扫描 hydro rho2 scan 的 eps014 结果目录并生成 hydro 输入 JSON。
+# update_hydro_json_eos_baseline.sh
+# 在 CERN EOS 服务器上扫描 hydro rho2 scan 的 baseline 结果目录并生成 hydro 输入 JSON。
 #
-# 数据目录：/eos/user/q/qiuyu/hydro/result/PbPb5360/cent20_30_rho2_scan/eps014/
+# 数据目录：/eos/user/q/qiuyu/hydro/result/PbPb5360/cent20_30_rho2_scan/baseline/
 # 若该目录下没有 hydro_*_*.root、而是只有 particles/ 子目录，脚本会自动下探一层。
 #
 # 该脚本故意不使用 find。EOS 目录中的文件数量很大时，挂载路径上的
@@ -10,10 +10,12 @@
 
 set -euo pipefail
 
+REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+
 # ============ 可配置项 ============
 export EOS_MGM_URL="root://eosuser.cern.ch"              # CERN 用户 EOS 服务，避免连接 localhost
-SEARCH_DIR="/eos/user/q/qiuyu/hydro/result/PbPb5360/cent20_30_rho2_scan/eps014/"  # 搜索目录
-OUTPUT_JSON="./config/cent_cfg_hydro_eos_eps014.json"    # 输出 JSON 路径；从项目根目录运行
+SEARCH_DIR="/eos/user/q/qiuyu/hydro/result/PbPb5360/cent20_30_rho2_scan/baseline/"  # 搜索目录
+OUTPUT_JSON="$REPO_DIR/config/cent_cfg_hydro_eos_baseline.json"  # 输出 JSON 路径
 # =================================
 
 command -v eos >/dev/null 2>&1 || {

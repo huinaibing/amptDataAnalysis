@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# update_ampt_json_eos_ntmax3.sh
-# 在 CERN EOS 服务器上扫描 AMPT_NEW/Result_ntmax3 并生成 AMPT 输入 JSON。
+# update_ampt_json_eos_ntmax300.sh
+# 在 CERN EOS 服务器上扫描 AMPT_NEW/Result_ntmax300 并生成 AMPT 输入 JSON。
 #
 # 该脚本故意不使用 find。EOS 目录中的文件数量很大时，挂载路径上的
 # find 可能报 "Argument list too long"；EOS 客户端绕过挂载层枚举目录。
 
 set -euo pipefail
 
+REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+
 # ============ 可配置项 ============
 export EOS_MGM_URL="root://eosuser.cern.ch"          # CERN 用户 EOS 服务，避免连接 localhost
-SEARCH_DIR="/eos/user/q/qiuyu/ampt/AMPT_NEW/Result_ntmax3/"  # 搜索目录
+SEARCH_DIR="/eos/user/q/qiuyu/ampt/AMPT_NEW/Result_ntmax300/"  # 搜索目录
 BASE_PATH="$SEARCH_DIR"                              # JSON 中 path 前缀；必须等于 SEARCH_DIR
-OUTPUT_JSON="./config/cent_cfg_ampt_eos_ntmax3.json" # 输出 JSON 路径；从项目根目录运行
+OUTPUT_JSON="$REPO_DIR/config/cent_cfg_ampt_eos_ntmax300.json"  # 输出 JSON 路径
 # =================================
 
 BASE_PATH="${BASE_PATH%/}/"

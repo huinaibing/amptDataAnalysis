@@ -1,7 +1,7 @@
 #ifndef AMPT_DATA_ANALYSIS_EVENT_MANAGER_H
 #define AMPT_DATA_ANALYSIS_EVENT_MANAGER_H
 
-#include "dataFrame/event.h"
+#include "../dataFrame/event.h"
 #include "dataLoader.h"
 
 #include <cstddef>

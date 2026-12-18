@@ -1,5 +1,5 @@
-#include "../rho2Pid.h"
-#include "../rho2PidMerge.h"
+#include "../include/rho2Pid.h"
+#include "../include/rho2PidMerge.h"
 
 #include "TFile.h"
 #include "TNamed.h"
@@ -146,7 +146,7 @@ void writeRho2Batch(const char *path, ampt_rho2_pid::Output &baseline,
 // into one file; that merge holds every filled bin and grows with statistics.
 void calculate_rho2_pid(
     const char *inputConfigFile = "../config/cent_cfg_ampt.json",
-    const char *outputFile = "rho2_pid_moments.root",
+    const char *outputFile = "../results/rho2_pid_moments.root",
     int maxFilesPerConfig = -1, int maxConfigs = -1,
     const char *analysisConfigFile = "../config/calculate_rho2_pid.json",
     int shardIndex = 0, int shardCount = 1) {

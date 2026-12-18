@@ -1,5 +1,5 @@
-#include "../analysisConfig.h"
-#include "../analysisUtils.h"
+#include "../include/analysisConfig.h"
+#include "../include/analysisUtils.h"
 
 #include "TFile.h"
 #include "TH1D.h"
@@ -114,7 +114,7 @@ struct Profiles {
  */
 void calculate_pid_v2_rp_gap_variance(
     const char *inputConfigFile = "../config/cent_cfg_ampt.json",
-    const char *outputFile = "pid_v2_rp_gap_moments.root",
+    const char *outputFile = "../results/pid_v2_rp_gap_moments.root",
     int maxFilesPerConfig = -1, int maxConfigs = -1,
     const char *analysisConfigFile =
         "../config/calculate_pid_v2_rp_gap_variance.json",

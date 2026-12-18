@@ -1,5 +1,5 @@
-#include "../analysisConfig.h"
-#include "../analysisUtils.h"
+#include "../include/analysisConfig.h"
+#include "../include/analysisUtils.h"
 
 #include "../external/o2physics/GFWRoot.h"
 #include "TFile.h"
@@ -108,7 +108,7 @@ namespace ampt_c22_delta_pt_macro
  * Produce the same c22DeltaPt histogram layout as processDataC22DeltaPt.
  *
  * Test example (one ROOT file from the first centrality configuration):
- * root -l -b -q 'calculate_c22deltapt.cpp("../config/cent_cfg.json",
+ * root -l -b -q 'calculate_c22deltapt.cpp("../config/cent_cfg_ampt.json",
  * "/tmp/amptC22.root", 1, 1, false)'
  *
  * @param inputConfigFile JSON input configuration shared with
@@ -120,8 +120,8 @@ namespace ampt_c22_delta_pt_macro
  * @param analysisConfigFile Physics selections and histogram axes.
  */
 void calculate_c22deltapt(
-    const char *inputConfigFile = "../config/cent_cfg.json",
-    const char *outputFile = "myAnalysisResultC22DeltaPt.root",
+    const char *inputConfigFile = "../config/cent_cfg_ampt.json",
+    const char *outputFile = "../results/myAnalysisResultC22DeltaPt.root",
     int maxFilesPerConfig = -1, int maxConfigs = -1, int usePure = -1,
     const char *analysisConfigFile = "../config/calculate_c22deltapt.json",
     int shardIndex = 0, int shardCount = 1)

@@ -2,7 +2,7 @@
 #define AMPT_DATA_ANALYSIS_CONFIG_H
 
 #include "corrConfigManager.h"
-#include "dataFrame/json.hpp"
+#include "../dataFrame/json.hpp"
 
 #include "TPDGCode.h"
 
@@ -185,6 +185,7 @@ struct AnalysisConfig {
       {AxisBinning::Uniform, 1000, 0., 3., {}},
       {AxisBinning::Uniform, 30, 0., 30., {}}};
   bool v2PtRhoUseImpactParameterCentrality = true;
+  bool v2PtRhoGroupByHydroMotherEvent = false;
   // When enabled, calibrated Nch percentiles take priority over the legacy
   // impact-parameter / raw-Nch switch. Other workflows do not use this.
   NchCentralityConfig v2PtRhoNchCentrality;
@@ -740,6 +741,8 @@ inline AnalysisConfig loadAnalysisConfig(
         readOutputConfig(v2PtRhoOutput, "v2_pt_rho_output");
     config.v2PtRhoUseImpactParameterCentrality =
         v2PtRhoOutput.at("use_impact_parameter_centrality").get<bool>();
+    config.v2PtRhoGroupByHydroMotherEvent =
+        v2PtRhoOutput.value("group_by_hydro_mother_event", false);
     config.v2PtRhoNchCentrality = readNchCentralityConfig(v2PtRhoOutput);
     config.v2PtRhoPtVarianceEtaMax =
         v2PtRhoOutput.contains("selection")

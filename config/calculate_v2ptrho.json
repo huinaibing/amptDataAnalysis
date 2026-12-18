@@ -32,6 +32,7 @@
         "random_seed": 0
     },
     "v2_pt_rho_output": {
+        "group_by_hydro_mother_event": false,
         "use_impact_parameter_centrality": true,
         "nch_centrality": {
             "enabled": false,

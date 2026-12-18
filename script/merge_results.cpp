@@ -1,5 +1,5 @@
 #include "../external/o2physics/FlowContainerRoot.h"
-#include "../rho2PidMerge.h"
+#include "../include/rho2PidMerge.h"
 
 #include "TFileMerger.h"
 #include "TClass.h"

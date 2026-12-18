@@ -1,5 +1,5 @@
-#include "../analysisConfig.h"
-#include "../analysisUtils.h"
+#include "../include/analysisConfig.h"
+#include "../include/analysisUtils.h"
 
 #include "../external/o2physics/AxisSpec.h"
 #include "../external/o2physics/FlowContainerRoot.h"
@@ -119,8 +119,8 @@ namespace ampt_flow_pbpb_pikp_macro
  * directly from the PDG code, and all GFW particle weights are one.
  */
 void calculate_flowPbpbPikp(
-    const char *inputConfigFile = "../config/cent_cfg.json",
-    const char *outputFile = "myAnalysisResultFlowPbpbPikp.root",
+    const char *inputConfigFile = "../config/cent_cfg_ampt.json",
+    const char *outputFile = "../results/myAnalysisResultFlowPbpbPikp.root",
     int maxFilesPerConfig = -1, int maxConfigs = -1,
     const char *analysisConfigFile = "../config/calculate_flowPbpbPikp.json",
     int shardIndex = 0, int shardCount = 1)

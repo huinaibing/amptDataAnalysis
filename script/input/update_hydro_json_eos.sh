@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# update_ampt_json_eos_ntmax50.sh
-# 在 CERN EOS 服务器上扫描 AMPT_NEW/Result_ntmax50 并生成 AMPT 输入 JSON。
+# update_hydro_json_eos.sh
+# 在 CERN EOS 服务器上扫描 hydro particles 目录并生成 hydro 输入 JSON。
 #
 # 该脚本故意不使用 find。EOS 目录中的文件数量很大时，挂载路径上的
 # find 可能报 "Argument list too long"；EOS 客户端绕过挂载层枚举目录。
 
 set -euo pipefail
 
+REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+
 # ============ 可配置项 ============
-export EOS_MGM_URL="root://eosuser.cern.ch"          # CERN 用户 EOS 服务，避免连接 localhost
-SEARCH_DIR="/eos/user/q/qiuyu/ampt/AMPT_NEW/Result_ntmax50/"  # 搜索目录
-BASE_PATH="$SEARCH_DIR"                              # JSON 中 path 前缀；必须等于 SEARCH_DIR
-OUTPUT_JSON="./config/cent_cfg_ampt_eos_ntmax50.json" # 输出 JSON 路径；从项目根目录运行
+export EOS_MGM_URL="root://eosuser.cern.ch"              # CERN 用户 EOS 服务，避免连接 localhost
+SEARCH_DIR="/eos/user/q/qiuyu/hydro/result/PbPb5360/particles/"  # 搜索目录
+BASE_PATH="/eos/user/q/qiuyu/hydro/result/PbPb5360/particles/"   # JSON 中 path 前缀
+OUTPUT_JSON="$REPO_DIR/config/cent_cfg_hydro_eos.json"  # 输出 JSON 路径
 # =================================
 
 BASE_PATH="${BASE_PATH%/}/"
@@ -34,7 +36,7 @@ if ! eos ls -F "$SEARCH_DIR" > "$listing"; then
 fi
 
 while IFS= read -r base; do
-    [[ "$base" =~ ^ampt_([0-9]+)_([0-9]+)\.root$ ]] || continue
+    [[ "$base" =~ ^hydro_([0-9]+)_([0-9]+)\.root$ ]] || continue
     id="${BASH_REMATCH[1]}"
     number=$((10#${BASH_REMATCH[2]}))
     if [[ ! -v id_min[$id] ]] || (( number < id_min[$id] )); then
@@ -46,7 +48,7 @@ while IFS= read -r base; do
 done < "$listing"
 
 if [[ -z ${!id_max[*]} ]]; then
-    echo "未找到匹配文件 ampt_*_*.root: $SEARCH_DIR" >&2
+    echo "未找到匹配文件 hydro_*_*.root: $SEARCH_DIR" >&2
     exit 1
 fi
 
@@ -58,7 +60,7 @@ mapfile -t ids < <(printf '%s\n' "${!id_max[@]}" | sort -n)
         ((first)) || echo ','
         first=0
         printf '    {\n'
-        printf '        "path": "%sampt_%s_",\n' "$BASE_PATH" "$id"
+        printf '        "path": "%shydro_%s_",\n' "$BASE_PATH" "$id"
         printf '        "bin_val": 0,\n'
         printf '        "n_files": %s\n' "$((id_max[$id] + 1))"
         printf '    }'

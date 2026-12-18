@@ -1,37 +1,152 @@
 [
     {
-        "path": "/home/huinaibing/hydro_result/hydro_20393878_",
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20393878_",
         "bin_val": 0,
         "n_files": 5
     },
     {
-        "path": "/home/huinaibing/hydro_result/hydro_20395630_",
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20395630_",
         "bin_val": 0,
         "n_files": 1000
     },
     {
-        "path": "/home/huinaibing/hydro_result/hydro_20417721_",
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20417721_",
         "bin_val": 0,
         "n_files": 1000
     },
     {
-        "path": "/home/huinaibing/hydro_result/hydro_20443922_",
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20443922_",
         "bin_val": 0,
         "n_files": 1000
     },
     {
-        "path": "/home/huinaibing/hydro_result/hydro_20457598_",
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20457598_",
         "bin_val": 0,
         "n_files": 1000
     },
     {
-        "path": "/home/huinaibing/hydro_result/hydro_20614659_",
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20614659_",
         "bin_val": 0,
         "n_files": 1000
     },
     {
-        "path": "/home/huinaibing/hydro_result/hydro_20614679_",
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20614679_",
         "bin_val": 0,
-        "n_files": 991
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20614738_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20614795_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20614841_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20614898_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20614940_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20652256_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20652257_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20652258_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20652261_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20652263_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20652264_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661524_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661526_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661535_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661540_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661543_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661545_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661643_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661646_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661648_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661649_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661650_",
+        "bin_val": 0,
+        "n_files": 1000
+    },
+    {
+        "path": "/media/huinaibing/i7-13650HX/hydro_pbpb/hydro_20661652_",
+        "bin_val": 0,
+        "n_files": 1000
     }
 ]

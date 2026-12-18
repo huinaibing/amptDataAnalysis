@@ -1,7 +1,7 @@
 #ifndef AMPT_DATA_ANALYSIS_DATA_LOADER_H
 #define AMPT_DATA_ANALYSIS_DATA_LOADER_H
 
-#include "dataFrame/track.h"
+#include "../dataFrame/track.h"
 
 #include "TChain.h"
 #include "TString.h"
